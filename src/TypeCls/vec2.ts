@@ -5,6 +5,7 @@ export class vec2 {
 	static readonly DOWN = new vec2(0, 1);
 	static readonly LEFT = new vec2(-1, 0);
 	static readonly RIGHT = new vec2(1, 0);
+	static readonly ZERO = new vec2(0, 0);
 
 	constructor(public x: number, public y: number) { }
 
