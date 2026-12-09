@@ -40,6 +40,16 @@ export const cave = (grid: grid, box: BB, seed = 0) => {
 	const lerpEdge = (start: { x: number; y: number }, end: { x: number; y: number }, hStart: number, hEnd: number) =>
 		vectorLerp(start, end, (0.5 - hStart) / ((hEnd - hStart) || 1));
 
+	const noiseVal = new Map<string, number>();
+	const getNoise = (px: number, py: number): number => {
+		const key = `${px}#${py}`;
+		const cached = noiseVal.get(key);
+		if (cached !== undefined) return cached;
+		const v = valueNoise(px, py, seed);
+		noiseVal.set(key, v);
+		return v;
+	};
+
 	for (let y = box.v1.y; y < box.v2.y; y += grid.h) {
 		for (let x = box.v1.x; x < box.v2.x; x += grid.w) {
 
@@ -48,10 +58,10 @@ export const cave = (grid: grid, box: BB, seed = 0) => {
 			const p3 = { x: x + grid.w, y: y + grid.h }; // bottom-right
 			const p4 = { x, y: y + grid.h }; // bottom-left
 
-			const h1 = valueNoise(x, y, seed); // top-left
-			const h2 = valueNoise(x + grid.w, y, seed); // top-right
-			const h3 = valueNoise(x + grid.w, y + grid.h, seed); // bottom-right
-			const h4 = valueNoise(x, y + grid.h, seed); // bottom-left
+			const h1 = getNoise(p1.x, p1.y); // top-left
+			const h2 = getNoise(p2.x, p2.y); // top-right
+			const h3 = getNoise(p3.x, p3.y); // bottom-right
+			const h4 = getNoise(p4.x, p4.y); // bottom-left
 
 			const dot1 = h1 > 0.5 ? 0 : 1;
 			const dot2 = h2 > 0.5 ? 0 : 1;
