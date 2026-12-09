@@ -1,0 +1,89 @@
+import { vec2 } from "../TypeCls/vec2";
+import { BB } from "../Types/type";
+
+type QuadEntry<T> = { obj: T; loc: vec2 | BB };
+
+export class quad<T> {
+	mid: vec2;
+
+	entries: QuadEntry<T>[] = [];
+
+	quad1: quad<T> | null = null;
+	quad2: quad<T> | null = null;
+	quad3: quad<T> | null = null;
+	quad4: quad<T> | null = null;
+
+	constructor(public capacity: number = 64, public box: BB) {
+		this.mid = box.v1.lerp(box.v2, 0.5);
+	}
+
+	contains(loc: vec2 | BB): boolean {
+		if (loc instanceof vec2)
+			return loc.x >= this.box.v1.x && loc.x <= this.box.v2.x && loc.y >= this.box.v1.y && loc.y <= this.box.v2.y;
+		return loc.v1.x >= this.box.v1.x && loc.v2.x <= this.box.v2.x && loc.v1.y >= this.box.v1.y && loc.v2.y <= this.box.v2.y;
+	}
+
+	private intersects(box: BB): boolean {
+		return !(box.v2.x < this.box.v1.x || box.v1.x > this.box.v2.x || box.v2.y < this.box.v1.y || box.v1.y > this.box.v2.y);
+	}
+
+	private locInBB(loc: vec2 | BB, box: BB): boolean {
+		if (loc instanceof vec2)
+			return loc.x >= box.v1.x && loc.x <= box.v2.x && loc.y >= box.v1.y && loc.y <= box.v2.y;
+		return loc.v1.x >= box.v1.x && loc.v2.x <= box.v2.x && loc.v1.y >= box.v1.y && loc.v2.y <= box.v2.y;
+	}
+
+	inset(obj: T, loc: vec2 | BB): void {
+		if (this.quad1 !== null) {
+			if (this.quad1.contains(loc)) return this.quad1.inset(obj, loc);
+			if (this.quad2!.contains(loc)) return this.quad2!.inset(obj, loc);
+			if (this.quad3!.contains(loc)) return this.quad3!.inset(obj, loc);
+			if (this.quad4!.contains(loc)) return this.quad4!.inset(obj, loc);
+			this.entries.push({ obj, loc });
+			return;
+		}
+
+		if (this.entries.length < this.capacity) {
+			this.entries.push({ obj, loc });
+			return;
+		}
+
+		this.quad1 = new quad<T>(this.capacity, { v1: this.mid.clone(), v2: this.box.v2.clone() }); // bottom-right
+		this.quad2 = new quad<T>(this.capacity, { v1: new vec2(this.box.v1.x, this.mid.y), v2: new vec2(this.mid.x, this.box.v2.y) }); // bottom-left
+		this.quad3 = new quad<T>(this.capacity, { v1: this.box.v1.clone(), v2: this.mid.clone() }); // top-left
+		this.quad4 = new quad<T>(this.capacity, { v1: new vec2(this.mid.x, this.box.v1.y), v2: new vec2(this.box.v2.x, this.mid.y) }); // top-right
+
+		const copy = [...this.entries];
+		this.entries = [];
+		for (const p of copy) this.inset(p.obj, p.loc);
+
+		this.inset(obj, loc);
+	}
+
+	get(loc: vec2 | BB): T[] {
+		if (loc instanceof vec2) {
+			if (this.quad1 !== null) {
+				if (this.quad1.contains(loc)) return this.quad1.get(loc);
+				if (this.quad2!.contains(loc)) return this.quad2!.get(loc);
+				if (this.quad3!.contains(loc)) return this.quad3!.get(loc);
+				if (this.quad4!.contains(loc)) return this.quad4!.get(loc);
+			}
+			return this.entries.map((e) => e.obj);
+		}
+
+		const found: T[] = [];
+		if (!this.intersects(loc)) return found;
+
+		for (const e of this.entries) if (this.locInBB(e.loc, loc)) found.push(e.obj);
+
+
+		if (this.quad1 !== null) {
+			found.push(...this.quad1.get(loc));
+			found.push(...this.quad2!.get(loc));
+			found.push(...this.quad3!.get(loc));
+			found.push(...this.quad4!.get(loc));
+		}
+
+		return found;
+	}
+}
