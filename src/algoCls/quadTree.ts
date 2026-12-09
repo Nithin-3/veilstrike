@@ -4,14 +4,14 @@ import { BB } from "../Types/type";
 type QuadEntry<T> = { obj: T; loc: vec2 | BB };
 
 export class quad<T> {
-	mid: vec2;
+	private mid: vec2;
 
-	entries: QuadEntry<T>[] = [];
+	private entries: QuadEntry<T>[] = [];
 
-	quad1: quad<T> | null = null;
-	quad2: quad<T> | null = null;
-	quad3: quad<T> | null = null;
-	quad4: quad<T> | null = null;
+	private quad1: quad<T> | null = null;
+	private quad2: quad<T> | null = null;
+	private quad3: quad<T> | null = null;
+	private quad4: quad<T> | null = null;
 
 	constructor(public capacity: number = 64, public box: BB) {
 		this.mid = box.v1.lerp(box.v2, 0.5);
