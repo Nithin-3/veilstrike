@@ -31,15 +31,6 @@ function valueNoise(x: number, y: number, seed = 0): number {
 }
 
 
-/*
- * builder
- * init poly = linkList[]
- * insert edge 1 | 2
- * check edge vertex present in any poly head and tail
- * if 2 poly list share same head->tail connect make it one
- *
- */
-
 
 export const cave = (grid: grid, box: BB, seed = 0) => {
 	const vectorLerp = (start: { x: number; y: number }, end: { x: number; y: number }, t: number) => ({
@@ -73,64 +64,94 @@ export const cave = (grid: grid, box: BB, seed = 0) => {
 				case 0: break;
 
 				case 1:  // p1
+					p1
 					lerpEdge(p1, p2, h1, h2);
 					lerpEdge(p1, p4, h1, h4);
 					break;
 				case 2:  // p2
-					lerpEdge(p2, p1, h2, h1);
+					p2
 					lerpEdge(p2, p3, h2, h3);
+					lerpEdge(p2, p1, h2, h1);
 					break;
 				case 3:  // p1, p2
-					lerpEdge(p1, p4, h1, h4);
+					p1
+					p2
 					lerpEdge(p2, p3, h2, h3);
+					lerpEdge(p1, p4, h1, h4);
 					break;
 				case 4:  // p3
-					lerpEdge(p3, p2, h3, h2);
+					p3
 					lerpEdge(p3, p4, h3, h4);
+					lerpEdge(p3, p2, h3, h2);
 					break;
 				case 5:  // p1, p3 (ambiguous)
+					p1
 					lerpEdge(p1, p2, h1, h2);
 					lerpEdge(p1, p4, h1, h4);
-					lerpEdge(p3, p2, h3, h2);
+
+					p3
 					lerpEdge(p3, p4, h3, h4);
+					lerpEdge(p3, p2, h3, h2);
 					break;
 				case 6:  // p2, p3
-					lerpEdge(p2, p1, h2, h1);
+					p2
+					p3
 					lerpEdge(p3, p4, h3, h4);
+					lerpEdge(p2, p1, h2, h1);
 					break;
 				case 7:  // p1, p2, p3
-					lerpEdge(p4, p1, h4, h1);
+					p1
+					p2
+					p3
 					lerpEdge(p4, p3, h4, h3);
+					lerpEdge(p4, p1, h4, h1);
 					break;
 				case 8:  // p4
+					p4
 					lerpEdge(p4, p1, h4, h1);
 					lerpEdge(p4, p3, h4, h3);
 					break;
 				case 9:  // p1, p4
+					p4
+					p1
 					lerpEdge(p1, p2, h1, h2);
 					lerpEdge(p4, p3, h4, h3);
 					break;
 				case 10: // p2, p4 (ambiguous)
-					lerpEdge(p2, p1, h2, h1);
+					p2
 					lerpEdge(p2, p3, h2, h3);
+					lerpEdge(p2, p1, h2, h1);
+
+					p4
 					lerpEdge(p4, p1, h4, h1);
 					lerpEdge(p4, p3, h4, h3);
 					break;
 				case 11: // p1, p2, p4
+					p4
+					p1
+					p2
 					lerpEdge(p3, p2, h3, h2);
 					lerpEdge(p3, p4, h3, h4);
 					break;
 				case 12: // p3, p4
-					lerpEdge(p3, p2, h3, h2);
+					p3
+					p4
 					lerpEdge(p4, p1, h4, h1);
+					lerpEdge(p3, p2, h3, h2);
 					break;
 				case 13: // p1, p3, p4
+					p3
+					p4
+					p1
 					lerpEdge(p2, p1, h2, h1);
 					lerpEdge(p2, p3, h2, h3);
 					break;
 				case 14: // p2, p3, p4
-					lerpEdge(p1, p2, h1, h2);
+					p2
+					p3
+					p4
 					lerpEdge(p1, p4, h1, h4);
+					lerpEdge(p1, p2, h1, h2);
 					break;
 				case 15: break;
 			}
