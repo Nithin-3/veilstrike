@@ -30,15 +30,48 @@ function valueNoise(x: number, y: number, seed = 0): number {
 	return lerp(top, bottom, ty);
 }
 
+const open: string[][] = [];     // chains that still have free ends
+const closed: string[][] = [];   // finished loops
+const pos = new Map<string, { x: number; y: number }>(); // key -> real coordinates
 
+// remove and return a chain that has `v` at one end, oriented so it ENDS with v
+const takeChainEndingAt = (v: string): string[] | null => {
+	for (let i = 0; i < open.length; i++) {
+		const c = open[i];
+		if (c[c.length - 1] === v) { open.splice(i, 1); return c; }
+		if (c[0] === v) { open.splice(i, 1); return c.reverse(); }
+	}
+	return null;
+};
+
+const addEdge = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+	const ka = `${a.x}#${a.y}`;
+	const kb = `${b.x}#${b.y}`;
+	pos.set(ka, a);
+	pos.set(kb, b);
+
+	const ca = takeChainEndingAt(ka);          // chain ending with a
+
+	if (ca && ca[0] === kb) {                  // other end is b -> loop closed
+		closed.push(ca);
+		return;
+	}
+
+	const cb = takeChainEndingAt(kb);          // chain ending with b
+
+	if (ca && cb) open.push(ca.concat(cb.reverse())); // join two chains
+	else if (ca) { ca.push(kb); open.push(ca); }      // extend chain at a
+	else if (cb) { cb.push(ka); open.push(cb); }      // extend chain at b
+	else open.push([ka, kb]);                  // brand new chain
+};
 
 export const cave = (grid: grid, box: BB, seed = 0) => {
-	const vectorLerp = (start: { x: number; y: number }, end: { x: number; y: number }, t: number) => ({
-		x: start.x + (end.x - start.x) * t,
-		y: start.y + (end.y - start.y) * t,
-	});
-	const lerpEdge = (start: { x: number; y: number }, end: { x: number; y: number }, hStart: number, hEnd: number) =>
-		vectorLerp(start, end, (0.5 - hStart) / ((hEnd - hStart) || 1));
+	open.length = 0;
+	closed.length = 0;
+	pos.clear();
+
+	const vectorLerp = (start: { x: number; y: number }, end: { x: number; y: number }, t: number) => ({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t, });
+	const lerpEdge = (start: { x: number; y: number }, end: { x: number; y: number }, hStart: number, hEnd: number) => vectorLerp(start, end, (0.5 - hStart) / ((hEnd - hStart) || 1));
 
 	const noiseVal = new Map<string, number>();
 	const getNoise = (px: number, py: number): number => {
@@ -74,99 +107,52 @@ export const cave = (grid: grid, box: BB, seed = 0) => {
 				case 0: break;
 
 				case 1:  // p1
-					p1
-					lerpEdge(p1, p2, h1, h2);
-					lerpEdge(p1, p4, h1, h4);
+					addEdge(lerpEdge(p1, p2, h1, h2), lerpEdge(p1, p4, h1, h4));
 					break;
 				case 2:  // p2
-					p2
-					lerpEdge(p2, p3, h2, h3);
-					lerpEdge(p2, p1, h2, h1);
+					addEdge(lerpEdge(p2, p3, h2, h3), lerpEdge(p2, p1, h2, h1));
 					break;
 				case 3:  // p1, p2
-					p1
-					p2
-					lerpEdge(p2, p3, h2, h3);
-					lerpEdge(p1, p4, h1, h4);
+					addEdge(lerpEdge(p2, p3, h2, h3), lerpEdge(p1, p4, h1, h4));
 					break;
 				case 4:  // p3
-					p3
-					lerpEdge(p3, p4, h3, h4);
-					lerpEdge(p3, p2, h3, h2);
+					addEdge(lerpEdge(p3, p4, h3, h4), lerpEdge(p3, p2, h3, h2));
 					break;
 				case 5:  // p1, p3 (ambiguous)
-					p1
-					lerpEdge(p1, p2, h1, h2);
-					lerpEdge(p1, p4, h1, h4);
-
-					p3
-					lerpEdge(p3, p4, h3, h4);
-					lerpEdge(p3, p2, h3, h2);
+					addEdge(lerpEdge(p1, p2, h1, h2), lerpEdge(p1, p4, h1, h4));
+					addEdge(lerpEdge(p3, p4, h3, h4), lerpEdge(p3, p2, h3, h2));
 					break;
 				case 6:  // p2, p3
-					p2
-					p3
-					lerpEdge(p3, p4, h3, h4);
-					lerpEdge(p2, p1, h2, h1);
+					addEdge(lerpEdge(p3, p4, h3, h4), lerpEdge(p2, p1, h2, h1));
 					break;
 				case 7:  // p1, p2, p3
-					p1
-					p2
-					p3
-					lerpEdge(p4, p3, h4, h3);
-					lerpEdge(p4, p1, h4, h1);
+					addEdge(lerpEdge(p4, p3, h4, h3), lerpEdge(p4, p1, h4, h1));
 					break;
 				case 8:  // p4
-					p4
-					lerpEdge(p4, p1, h4, h1);
-					lerpEdge(p4, p3, h4, h3);
+					addEdge(lerpEdge(p4, p1, h4, h1), lerpEdge(p4, p3, h4, h3));
 					break;
 				case 9:  // p1, p4
-					p4
-					p1
-					lerpEdge(p1, p2, h1, h2);
-					lerpEdge(p4, p3, h4, h3);
+					addEdge(lerpEdge(p1, p2, h1, h2), lerpEdge(p4, p3, h4, h3));
 					break;
 				case 10: // p2, p4 (ambiguous)
-					p2
-					lerpEdge(p2, p3, h2, h3);
-					lerpEdge(p2, p1, h2, h1);
-
-					p4
-					lerpEdge(p4, p1, h4, h1);
-					lerpEdge(p4, p3, h4, h3);
+					addEdge(lerpEdge(p2, p3, h2, h3), lerpEdge(p2, p1, h2, h1));
+					addEdge(lerpEdge(p4, p1, h4, h1), lerpEdge(p4, p3, h4, h3));
 					break;
 				case 11: // p1, p2, p4
-					p4
-					p1
-					p2
-					lerpEdge(p3, p2, h3, h2);
-					lerpEdge(p3, p4, h3, h4);
+					addEdge(lerpEdge(p3, p2, h3, h2), lerpEdge(p3, p4, h3, h4));
 					break;
 				case 12: // p3, p4
-					p3
-					p4
-					lerpEdge(p4, p1, h4, h1);
-					lerpEdge(p3, p2, h3, h2);
+					addEdge(lerpEdge(p4, p1, h4, h1), lerpEdge(p3, p2, h3, h2));
 					break;
 				case 13: // p1, p3, p4
-					p3
-					p4
-					p1
-					lerpEdge(p2, p1, h2, h1);
-					lerpEdge(p2, p3, h2, h3);
+					addEdge(lerpEdge(p2, p1, h2, h1), lerpEdge(p2, p3, h2, h3));
 					break;
 				case 14: // p2, p3, p4
-					p2
-					p3
-					p4
-					lerpEdge(p1, p4, h1, h4);
-					lerpEdge(p1, p2, h1, h2);
+					addEdge(lerpEdge(p1, p4, h1, h4), lerpEdge(p1, p2, h1, h2));
 					break;
 				case 15: break;
 			}
-
-			void [p3, p4, h3, h4, ind];
 		}
 	}
+	return closed;
 }
