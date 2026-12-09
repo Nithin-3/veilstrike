@@ -60,7 +60,7 @@ export class quad<T> {
 		this.inset(obj, loc);
 	}
 
-	get(loc: vec2 | BB): T[] {
+	get(loc: vec2 | BB): Set<T> {
 		if (loc instanceof vec2) {
 			if (this.quad1 !== null) {
 				if (this.quad1.contains(loc)) return this.quad1.get(loc);
@@ -68,20 +68,19 @@ export class quad<T> {
 				if (this.quad3!.contains(loc)) return this.quad3!.get(loc);
 				if (this.quad4!.contains(loc)) return this.quad4!.get(loc);
 			}
-			return this.entries.map((e) => e.obj);
+			return new Set(this.entries.map((e) => e.obj));
 		}
 
-		const found: T[] = [];
+		const found = new Set<T>();
 		if (!this.intersects(loc)) return found;
 
-		for (const e of this.entries) if (this.locInBB(e.loc, loc)) found.push(e.obj);
-
+		for (const e of this.entries) if (this.locInBB(e.loc, loc)) found.add(e.obj);
 
 		if (this.quad1 !== null) {
-			found.push(...this.quad1.get(loc));
-			found.push(...this.quad2!.get(loc));
-			found.push(...this.quad3!.get(loc));
-			found.push(...this.quad4!.get(loc));
+			for (const obj of this.quad1.get(loc)) found.add(obj);
+			for (const obj of this.quad2!.get(loc)) found.add(obj);
+			for (const obj of this.quad3!.get(loc)) found.add(obj);
+			for (const obj of this.quad4!.get(loc)) found.add(obj);
 		}
 
 		return found;
