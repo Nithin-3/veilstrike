@@ -14,3 +14,7 @@ export const hash = (...nums: number[]): number => {
 	return (h >>> 0) / 4294967295;
 };
 
+export const clamp = (min: number, max: number, val: number): number => {
+	return Math.min(max, Math.max(min, val));
+};
+

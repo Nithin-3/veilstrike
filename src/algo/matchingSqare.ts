@@ -1,5 +1,6 @@
 import { hash } from "../share/utils";
 import { grid, BB } from "../Types/type";
+import { vec2 } from "../TypeCls/vec2";
 
 function smoothstep(t: number): number {
 	return t * t * (3 - 2 * t);
@@ -65,13 +66,14 @@ const addEdge = (a: { x: number; y: number }, b: { x: number; y: number }) => {
 	else open.push([ka, kb]);                  // brand new chain
 };
 
+
 export const cave = (grid: grid, box: BB, seed = 0) => {
 	open.length = 0;
 	closed.length = 0;
 	pos.clear();
 
 	const vectorLerp = (start: { x: number; y: number }, end: { x: number; y: number }, t: number) => ({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t, });
-	const lerpEdge = (start: { x: number; y: number }, end: { x: number; y: number }, hStart: number, hEnd: number) => vectorLerp(start, end, (0.5 - hStart) / ((hEnd - hStart) || 1));
+	const lerpEdge = (start: { x: number; y: number }, end: { x: number; y: number }, hStart: number, hEnd: number) => vectorLerp(start, end, hEnd / (hStart + hEnd));
 
 	const noiseVal = new Map<string, number>();
 	const getNoise = (px: number, py: number): number => {
@@ -154,5 +156,11 @@ export const cave = (grid: grid, box: BB, seed = 0) => {
 			}
 		}
 	}
-	return closed;
+	const toPoints = (chains: string[][]): vec2[][] =>
+		chains.map((chain) => chain.map((k) => {
+			const p = pos.get(k)!;
+			return new vec2(p.x, p.y);
+		}));
+
+	return { closed: toPoints(closed), open: toPoints(open) };
 }
