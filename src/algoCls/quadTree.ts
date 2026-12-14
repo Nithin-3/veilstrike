@@ -27,10 +27,10 @@ export class quad<T> {
 		return !(box.v2.x < this.box.v1.x || box.v1.x > this.box.v2.x || box.v2.y < this.box.v1.y || box.v1.y > this.box.v2.y);
 	}
 
-	private locInBB(loc: vec2 | BB, box: BB): boolean {
+	private overlaps(loc: vec2 | BB, box: BB): boolean {
 		if (loc instanceof vec2)
 			return loc.x >= box.v1.x && loc.x <= box.v2.x && loc.y >= box.v1.y && loc.y <= box.v2.y;
-		return loc.v1.x >= box.v1.x && loc.v2.x <= box.v2.x && loc.v1.y >= box.v1.y && loc.v2.y <= box.v2.y;
+		return !(loc.v2.x < box.v1.x || loc.v1.x > box.v2.x || loc.v2.y < box.v1.y || loc.v1.y > box.v2.y);
 	}
 
 	inset(obj: T, loc: vec2 | BB): void {
@@ -63,7 +63,7 @@ export class quad<T> {
 	get(loc: vec2 | BB): Set<T> {
 		if (loc instanceof vec2) {
 			if (this.quad1 !== null) {
-				if (this.quad1.contains(loc)) return this.quad1.get(loc);
+				if (this.quad1!.contains(loc)) return this.quad1.get(loc);
 				if (this.quad2!.contains(loc)) return this.quad2!.get(loc);
 				if (this.quad3!.contains(loc)) return this.quad3!.get(loc);
 				if (this.quad4!.contains(loc)) return this.quad4!.get(loc);
@@ -74,7 +74,7 @@ export class quad<T> {
 		const found = new Set<T>();
 		if (!this.intersects(loc)) return found;
 
-		for (const e of this.entries) if (this.locInBB(e.loc, loc)) found.add(e.obj);
+		for (const e of this.entries) if (this.overlaps(e.loc, loc)) found.add(e.obj);
 
 		if (this.quad1 !== null) {
 			for (const obj of this.quad1.get(loc)) found.add(obj);
