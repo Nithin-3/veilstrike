@@ -1,8 +1,18 @@
 import earcut from "earcut";
 import { vec2 } from "../TypeCls/vec2";
 import { BB } from "../Types/type";
+import vertexShaderSource from "./gameObj.vert?raw";
+import fragmentShaderSource from "./gameObj.frag?raw";
 
 export class gameObj {
+	public static readonly vertexShaderSource = vertexShaderSource;
+
+	public static readonly fragmentShaderSource = fragmentShaderSource;
+
+	private _area: number;
+	public get area() {
+		return this._area;
+	}
 	private _vertex: vec2[];
 	public get vertex(): vec2[] {
 		return this._vertex;
@@ -15,8 +25,9 @@ export class gameObj {
 		this.updateBoundingBox();
 		this._position = this.boundingBox.v1.add(this.boundingBox.v2).div(2);
 		this.updateTriangle();
+		this._area = this.getArea();
 	}
-	private _position: vec2 = vec2.ZERO;
+	private _position: vec2;
 	public get position(): vec2 {
 		return this._position;
 	}
@@ -54,7 +65,7 @@ export class gameObj {
 	/**
 	 * Packed RGBA color as a 4-byte number (e.g. 0xRRGGBBAA).
 	 */
-	constructor(vertex: vec2[], public texture: number) {
+	constructor(vertex: vec2[], public color: number) {
 		if (vertex.length < 3) {
 			throw new Error('gameObj requires at least 3 vertices');
 		}
@@ -63,6 +74,18 @@ export class gameObj {
 		this.updateBoundingBox();
 		this._position = this.boundingBox.v1.add(this.boundingBox.v2).div(2);
 		this.updateTriangle();
+		this._area = this.getArea();
+	}
+
+	/** Signed area (shoelace); the sign follows the vertex winding order. */
+	private getArea(): number {
+		let sum = 0;
+		for (let i = 0; i < this._vertex.length; i++) {
+			const a = this._vertex[i];
+			const b = this._vertex[(i + 1) % this._vertex.length];
+			sum += a.cross(b);
+		}
+		return sum / 2;
 	}
 
 	private updateBoundingBox(): void {
