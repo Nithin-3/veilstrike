@@ -232,12 +232,12 @@ export class cam {
 		return [...visible].sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
 	}
 
-	render(gl: WebGLRenderingContext, bg: number = 0x000000ff): void {
+	render(gl: WebGLRenderingContext, bg?: number): void {
 		this.init(gl);
 		const program = this._program!;
 		const buffer = this._buffer!;
 
-		this.drawBackground(gl, bg);
+		if (bg) this.drawBackground(gl, bg);
 
 
 		const visible = this.visibleObjects();
@@ -251,6 +251,9 @@ export class cam {
 		gl.uniform2f(this._uMin, this.boundingBox.v1.x, this.boundingBox.v1.y);
 		gl.uniform2f(this._uMax, this.boundingBox.v2.x, this.boundingBox.v2.y);
 
+		gl.enable(gl.BLEND);
+		gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
 		for (const obj of visible) {
 			const verts = obj.triangleVertices();
 			if (verts.length === 0) continue;
@@ -260,6 +263,8 @@ export class cam {
 			gl.bindTexture(gl.TEXTURE_2D, this.textureFor(gl, obj));
 			gl.drawArrays(gl.TRIANGLES, 0, verts.length / 2);
 		}
+
+		gl.disable(gl.BLEND);
 	}
 
 	/**
