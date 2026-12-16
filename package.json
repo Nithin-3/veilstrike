@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "earcut": "^3.2.4",
-    "open-simplex-noise": "^3.0.0"
+    "open-simplex-noise": "^3.0.0",
+    "poly-partition": "^1.0.2"
   }
 }
