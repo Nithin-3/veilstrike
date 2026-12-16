@@ -209,18 +209,15 @@ export const cave = (cell: grid, box: BB, seed = 0, iterations = 2, featureSize 
 
 	// Smoothing passes: read `grid`, write `next`, then swap. The border ring is
 	// pinned to 0.51 in every pass so contours close just inside the world edge
-	// instead of escaping as open chains. 0.51 is above the 0.5 cutoff but still
-	// near mid-gray, so border dots don't turn white.
-	let next = new Float32Array(grid.length);
+	// instead of escaping as open chains. 1 is above the 0.5 cutoff but still
 	for (let i = 0; i < iterations; i++) {
 		for (let row = 0; row < rows; row++) {
 			const borderRow = row === 0 || row === rows - 1;
 			for (let col = 0; col < cols; col++) {
 				const border = borderRow || col === 0 || col === cols - 1;
-				next[row * cols + col] = border ? 1 : ApplyRule(grid, row, col);
+				grid[row * cols + col] = border ? 1 : ApplyRule(grid, row, col);
 			}
 		}
-		[grid, next] = [next, grid];
 	}
 
 	// marching square: read heights straight from the flat field.
@@ -241,17 +238,17 @@ export const cave = (cell: grid, box: BB, seed = 0, iterations = 2, featureSize 
 	}
 
 	// Flatten to [x, y, h, ...] for the GPU, straight from the field.
-	const gridDots = new Float32Array(rows * cols * 3);
-	for (let row = 0; row < rows; row++) {
-		const y = box.v1.y + row * cell.h;
-		for (let col = 0; col < cols; col++) {
-			const i = row * cols + col;
-			const o = i * 3;
-			gridDots[o] = box.v1.x + col * cell.w;
-			gridDots[o + 1] = y;
-			gridDots[o + 2] = grid[i];
-		}
-	}
+	// const gridDots = new Float32Array(rows * cols * 3);
+	// for (let row = 0; row < rows; row++) {
+	// 	const y = box.v1.y + row * cell.h;
+	// 	for (let col = 0; col < cols; col++) {
+	// 		const i = row * cols + col;
+	// 		const o = i * 3;
+	// 		gridDots[o] = box.v1.x + col * cell.w;
+	// 		gridDots[o + 1] = y;
+	// 		gridDots[o + 2] = grid[i];
+	// 	}
+	// }
 
-	return { closed: toPoints(closed), open: toPoints([...open]), gridDots };
+	return { closed: toPoints(closed) };
 };
