@@ -3,7 +3,7 @@ import { worldSize } from "../config/config";
 import { vec2 } from "../TypeCls/vec2";
 import { BB, grid } from "../Types/type";
 import { gameObj } from "./gameObj";
-import { compil } from "./webGl";
+import { compil } from "../share/webGl";
 
 const bgVertexShaderSource = `#version 300 es
 in vec2 a_pos;
