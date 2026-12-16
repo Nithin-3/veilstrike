@@ -211,14 +211,13 @@ export const cave = (cell: grid, box: BB, seed = 0, iterations = 2, featureSize 
 	// pinned to 0.51 in every pass so contours close just inside the world edge
 	// instead of escaping as open chains. 0.51 is above the 0.5 cutoff but still
 	// near mid-gray, so border dots don't turn white.
-	const passes = Math.max(1, iterations);
 	let next = new Float32Array(grid.length);
-	for (let i = 0; i < passes; i++) {
+	for (let i = 0; i < iterations; i++) {
 		for (let row = 0; row < rows; row++) {
 			const borderRow = row === 0 || row === rows - 1;
 			for (let col = 0; col < cols; col++) {
 				const border = borderRow || col === 0 || col === cols - 1;
-				next[row * cols + col] = border ? 0.51 : ApplyRule(grid, row, col);
+				next[row * cols + col] = border ? 1 : ApplyRule(grid, row, col);
 			}
 		}
 		[grid, next] = [next, grid];
