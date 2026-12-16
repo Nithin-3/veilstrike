@@ -113,4 +113,21 @@ export class gameObj {
 		}
 		return out;
 	}
+
+	public pointIn(p: vec2): boolean {
+		const { v1, v2 } = this.boundingBox;
+		if (p.x < v1.x || p.x > v2.x || p.y < v1.y || p.y > v2.y) return false;
+
+		let inside = false;
+		const v = this._vertex;
+		for (let i = 0, j = v.length - 1; i < v.length; j = i++) {
+			const a = v[i];
+			const b = v[j];
+			if ((a.y > p.y) !== (b.y > p.y) &&
+				p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) {
+				inside = !inside;
+			}
+		}
+		return inside;
+	}
 }
