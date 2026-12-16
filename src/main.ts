@@ -1,8 +1,7 @@
-import { cave } from './algo/matchingSqare';
+import { cave } from './algo/mapGen';
 import { worldSize } from './config/config';
 import { cam } from './engine/cam';
 import { gameObj } from './engine/gameObj';
-import { compil } from './engine/webGl';
 import './style.css';
 
 const app = document.querySelector<HTMLCanvasElement>('#FOW');
@@ -12,98 +11,82 @@ if (!app) {
 
 app.width = window.innerWidth;
 app.height = window.innerHeight;
-app.style.width = '100%';
-app.style.height = '100%';
 
-const _gl = app.getContext('webgl2');
-if (!_gl) {
+const gl = app.getContext('webgl2', { alpha: true, premultipliedAlpha: false });
+if (!gl) {
 	throw new Error('WebGL2 not supported');
 }
-const gl = _gl;
 
-const gridSize = { w: 95, h: 60 };
-const { closed: polys } = cave(gridSize, worldSize, 3);
-console.log(polys.length, polys[0]?.length);
+const gridSize = { w: 50, h: 50 };
+const { closed: polys } = cave(gridSize, worldSize, 3, 4);
+console.log(polys.length);
 
-// Flatten closed contours into line segments: [x1, y1, x2, y2, ...]
-const vertices: number[] = [];
+// Build a game object per closed contour and register it in the camera quadtree.
 for (const poly of polys) {
-	for (let i = 0; i < poly.length; i++) {
-		const a = poly[i];
-		const b = poly[(i + 1) % poly.length];
-		vertices.push(a.x, a.y, b.x, b.y);
-	}
-	const obj = new gameObj(poly, 0x00ff00ff)
-	cam.fixedObj.inset(obj, obj.boundingBox)
+	// Random RGB, opaque alpha.
+	const color = ((Math.random() * 0x1000000) << 8) | 0xff;
+	// const color = 0x00ffa0ff
+	const obj = new gameObj(poly, color);
+	cam.fixedObj.inset(obj, obj.boundingBox);
 }
 
-const vertexShaderSource = `#version 300 es
-precision mediump float;
-in vec2 a_pos;
-uniform vec2 u_min;
-uniform vec2 u_max;
+// Viewport-sized camera.
+const camera = new cam(950, worldSize.v1.lerp(worldSize.v2, 0.5));
 
-// Map value from [a, b] to clip space [-1, 1].
-vec2 toClipSpace(vec2 x, vec2 a, vec2 b) {
-	return 2.0 * (x - a) / (b - a) - 1.0;
-}
 
-void main() {
-	vec2 clipSpace = toClipSpace(a_pos, u_min, u_max);
+// Draw outlines over the dots without clearing them.
+// camera.renderLines(gl, 0x00000040);
 
-	// Flip Y so 0 is at the top like canvas coordinates.
-	gl_Position = vec4(clipSpace * vec2(1.0, -1.0), 0.0, 1.0);
-}
-`;
+camera.render(gl, 0x000000ff)
+window.addEventListener('resize', () => {
+	app.width = window.innerWidth;
+	app.height = window.innerHeight;
+	gl.viewport(0, 0, app.width, app.height);
+});
 
-const fragmentShaderSource = `#version 300 es
-precision mediump float;
 
-uniform vec4 u_color;
-out vec4 outColor;
-
-void main() {
-	outColor = u_color;
-}
-`;
-
-const program = compil(gl, vertexShaderSource, fragmentShaderSource);
-
-const positionBuffer = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
-
-const positionLocation = gl.getAttribLocation(program, 'a_pos');
-gl.enableVertexAttribArray(positionLocation);
-gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
-
-const minLocation = gl.getUniformLocation(program, 'u_min');
-const maxLocation = gl.getUniformLocation(program, 'u_max');
-const colorLocation = gl.getUniformLocation(program, 'u_color');
-
-gl.uniform2f(minLocation, worldSize.v1.x, worldSize.v1.y);
-gl.uniform2f(maxLocation, worldSize.v2.x, worldSize.v2.y);
-gl.uniform4f(colorLocation, 0.0, 1.0, 0.0, 1.0);
-
-gl.viewport(0, 0, app.width, app.height);
-gl.clearColor(0.08, 0.5, 0.3, 1.0);
-gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
-gl.drawArrays(gl.LINES, 0, vertices.length / 2);
-
-// // Draw grid lines on top.
-// const gridVertices: number[] = [];
-// for (let x = worldSize.v1.x; x <= worldSize.v2.x; x += gridSize.w) {
-// 	gridVertices.push(x, worldSize.v1.y, x, worldSize.v2.y);
-// }
-// for (let y = worldSize.v1.y; y <= worldSize.v2.y; y += gridSize.h) {
-// 	gridVertices.push(worldSize.v1.x, y, worldSize.v2.x, y);
-// }
-
-// const gridBuffer = gl.createBuffer();
-// gl.bindBuffer(gl.ARRAY_BUFFER, gridBuffer);
-// gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gridVertices), gl.STATIC_DRAW);
-// gl.enableVertexAttribArray(positionLocation);
-// gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
-// gl.uniform4f(colorLocation, 0.25, 0.25, 0.25, 1.0);
-// gl.drawArrays(gl.LINES, 0, gridVertices.length / 2);
+// Camera position limits so the view box stays inside the world.
+// const halfW = camera.dim.w / 2;
+// const halfH = camera.dim.h / 2;
+// const maxX = worldSize.v2.x - halfW;
+// const maxY = worldSize.v2.y - halfH;
+//
+// const center = worldSize.v1.lerp(worldSize.v2, 0.5);
+// const maxR = Math.min(maxX - center.x, maxY - center.y);
+//
+// const radialSpeed = maxR / 50; // world units per second
+// const angularSpeed = (Math.PI * 2) / 40; // radians per second
+//
+// let r = maxR;
+// let theta = 0;
+// let rDir = -1;
+// let last = performance.now();
+// // //
+// // // // Spiral in toward the world center, then reverse back out, forever.
+// const gameloop = (now: number) => {
+// 	// Clamp dt so a background tab doesn't teleport the camera.
+// 	const dt = Math.min((now - last) / 1000, 0.1);
+// 	last = now;
+// 	//
+// 	// r += rDir * radialSpeed * dt;
+// 	// theta += angularSpeed * dt;
+// 	//
+// 	// if (r <= 0) {
+// 	// 	r = 0;
+// 	// 	rDir = 1;
+// 	// } else if (r >= maxR) {
+// 	// 	r = maxR;
+// 	// 	rDir = -1;
+// 	// }
+// 	//
+// 	// camera.position = new vec2(
+// 	// 	center.x + Math.cos(theta) * r,
+// 	// 	center.y + Math.sin(theta) * r,
+// 	// );
+// 	console.table({ frameTime: dt, fps: 1 / dt });
+//
+// 	camera.render(gl, 0x14804dff);
+// 	requestAnimationFrame(gameloop);
+// };
+//
+// requestAnimationFrame(gameloop);
