@@ -1,4 +1,5 @@
 import { hash } from "../share/utils";
+import { BB } from "../Types/type";
 import { vec2 } from "./vec2";
 
 // snap float coordinates to a grid before hashing; 1e4 => ~0.0001 unit tolerance
@@ -7,9 +8,10 @@ const quantize = (n: number): number => Math.round(n * QUANT);
 
 export class navNode {
 
-	neig: (navNode & { dist: vec2 })[] = [];
+	neig: { node: navNode; dist: vec2 }[] = [];
 	edgeHash: number[] = [];
 	center: vec2;
+	readonly boundingBox: BB = { v1: new vec2(Infinity, Infinity), v2: new vec2(-Infinity, -Infinity) };
 
 	constructor(readonly vertex: vec2[]) {
 		let cx = 0, cy = 0;
@@ -25,8 +27,14 @@ export class navNode {
 				[ax, bx, ay, by] = [bx, ax, by, ay];
 
 			this.edgeHash.push(hash(hash(ax, ay, bx, by)));
+
 			cx += a.x;
 			cy += a.y;
+
+			if (a.x < this.boundingBox.v1.x) this.boundingBox.v1.x = a.x;
+			if (a.y < this.boundingBox.v1.y) this.boundingBox.v1.y = a.y;
+			if (a.x > this.boundingBox.v2.x) this.boundingBox.v2.x = a.x;
+			if (a.y > this.boundingBox.v2.y) this.boundingBox.v2.y = a.y;
 		}
 		this.center = new vec2(cx / vertex.length, cy / vertex.length);
 	}
@@ -38,8 +46,8 @@ export class navNode {
 		const matched = this.edgeHash[hashIdx];
 		const nodeIdx = node.edgeHash.indexOf(matched);
 
-		this.neig.push(Object.assign(node, { dist: this.center.sub(node.center) }));
-		node.neig.push(Object.assign(this, { dist: node.center.sub(this.center) }));
+		this.neig.push({ node, dist: this.center.sub(node.center) });
+		node.neig.push({ node: this, dist: node.center.sub(this.center) });
 
 		this.edgeHash.splice(hashIdx, 1);
 		node.edgeHash.splice(nodeIdx, 1);
