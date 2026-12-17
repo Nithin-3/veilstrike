@@ -3,7 +3,12 @@ import { vec2 } from "../TypeCls/vec2";
 import { BB } from "../Types/type";
 import vertexShaderSource from "./gameObj.vert?raw";
 import fragmentShaderSource from "./gameObj.frag?raw";
+import { hash } from "../share/utils";
 
+const QUANT = 1e4;
+const quantize = (n: number): number => Math.round(n * QUANT);
+// Max perpendicular distance (world units) for a vertex to count as collinear.
+const COLLINEAR_EPS = 1e0;
 export class gameObj {
 	public static readonly vertexShaderSource = vertexShaderSource;
 
@@ -21,7 +26,8 @@ export class gameObj {
 		if (value.length < 3) {
 			throw new Error('gameObj requires at least 3 vertices');
 		}
-		this._vertex = value;
+		this._vertex = gameObj.pruneCollinear(value);
+		this.updateEdgeHash();
 		this.updateBoundingBox();
 		this._position = this.boundingBox.v1.add(this.boundingBox.v2).div(2);
 		this.updateTriangle();
@@ -37,6 +43,7 @@ export class gameObj {
 			this.vertex[i] = this.vertex[i].add(diff);
 		this.boundingBox = { v1: this.boundingBox.v1.add(diff), v2: this.boundingBox.v2.add(diff), };
 		this._position = value;
+		this.updateEdgeHash();
 	}
 	private _rotation: number = 0;
 	public get rotation(): number {
@@ -50,6 +57,7 @@ export class gameObj {
 		}
 
 		this.updateBoundingBox();
+		this.updateEdgeHash();
 
 		this._rotation = value;
 	}
@@ -62,6 +70,8 @@ export class gameObj {
 		return this._triangle;
 	}
 
+	edgeHash: number[] = []
+
 	/**
 	 * Packed RGBA color as a 4-byte number (e.g. 0xRRGGBBAA).
 	 */
@@ -70,11 +80,40 @@ export class gameObj {
 			throw new Error('gameObj requires at least 3 vertices');
 		}
 
-		this._vertex = vertex;
+		this._vertex = gameObj.pruneCollinear(vertex);
+		this.updateEdgeHash();
 		this.updateBoundingBox();
 		this._position = this.boundingBox.v1.add(this.boundingBox.v2).div(2);
 		this.updateTriangle();
 		this._area = this.getArea();
+	}
+
+	/** Drop vertices that lie on a straight run between their neighbours. */
+	private static pruneCollinear(vertex: vec2[]): vec2[] {
+		const out = vertex.slice();
+		let changed = true;
+		while (changed && out.length > 3) {
+			changed = false;
+			for (let i = 0; i < out.length && out.length > 3; i++) {
+				const prev = out[(i - 1 + out.length) % out.length];
+				const curr = out[i];
+				const next = out[(i + 1) % out.length];
+
+				const ax = curr.x - prev.x, ay = curr.y - prev.y;
+				const bx = next.x - curr.x, by = next.y - curr.y;
+				const cross = ax * by - ay * bx;
+				const dot = ax * bx + ay * by;
+				const lineLen = Math.hypot(next.x - prev.x, next.y - prev.y);
+
+				// |cross| / |next - prev| is the perpendicular distance to the line.
+				if (lineLen > 0 && dot > 0 && Math.abs(cross) <= COLLINEAR_EPS * lineLen) {
+					out.splice(i, 1);
+					i--;
+					changed = true;
+				}
+			}
+		}
+		return out;
 	}
 
 	/** Signed area (shoelace); the sign follows the vertex winding order. */
@@ -86,6 +125,25 @@ export class gameObj {
 			sum += a.cross(b);
 		}
 		return sum / 2;
+	}
+
+	private updateEdgeHash(): void {
+		this.edgeHash = [];
+		const v = this._vertex;
+		for (let vert = 0; vert < v.length; vert++) {
+			if (vert % 5 === 0) continue;
+			const a = v[vert];
+			const b = v[(vert + 1) % v.length];
+			let ax = quantize(a.x);
+			let ay = quantize(a.y);
+			let bx = quantize(b.x);
+			let by = quantize(b.y);
+
+			if (ax > bx || (ax === bx && ay > by))
+				[ax, bx, ay, by] = [bx, ax, by, ay];
+
+			this.edgeHash.push(hash(ax, ay, bx, by));
+		}
 	}
 
 	private updateBoundingBox(): void {
