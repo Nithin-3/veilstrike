@@ -13,7 +13,7 @@ export class navNode {
 	center: vec2;
 	readonly boundingBox: BB = { v1: new vec2(Infinity, Infinity), v2: new vec2(-Infinity, -Infinity) };
 
-	constructor(readonly vertex: vec2[]) {
+	constructor(readonly vertex: vec2[], ignoreHash: ReadonlySet<number> = new Set()) {
 		let cx = 0, cy = 0;
 		for (let vert = 0; vert < vertex.length; vert++) {
 			let a = vertex[vert];
@@ -26,7 +26,8 @@ export class navNode {
 			if (ax > bx || (ax === bx && ay > by))
 				[ax, bx, ay, by] = [bx, ax, by, ay];
 
-			this.edgeHash.push(hash(hash(ax, ay, bx, by)));
+			const has = hash(ax, ay, bx, by);
+			if (!ignoreHash.has(has)) this.edgeHash.push(has);
 
 			cx += a.x;
 			cy += a.y;
@@ -40,7 +41,8 @@ export class navNode {
 	}
 
 	insertNeighbour(node: navNode): boolean {
-		const hashIdx = this.edgeHash.findIndex(h => node.edgeHash.includes(h));
+		const other = new Set(node.edgeHash);
+		const hashIdx = this.edgeHash.findIndex(h => other.has(h));
 		if (hashIdx === -1) return false;
 
 		const matched = this.edgeHash[hashIdx];

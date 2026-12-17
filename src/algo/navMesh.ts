@@ -5,10 +5,13 @@ import { gameObj } from "../engine/gameObj";
 import { vec2 } from "../TypeCls/vec2";
 import { navNode } from "../TypeCls/navNode";
 
-export default function navMesh(node: gameObj, tree: quad<navNode>): quad<navNode> {
-	const candidates = [...cam.fixedObj.get(node.boundingBox)].filter(o => node.pointIn(o.vertex[0]));
+export default function navMesh(node: gameObj, tree: quad<navNode>) {
+	const candidates = [...cam.fixedObj.get(node.boundingBox)].filter(o => o !== node && node.pointIn(o.vertex[0]));
 	const holes = candidates.filter(o => !candidates.some(g => g !== o && g.pointIn(o.vertex[0])));
-
+	const ignoreHash = new Set<number>([
+		...node.edgeHash,
+		...candidates.flatMap(o => o.edgeHash),
+	]);
 	// Flatten outer + holes for earcut; holeIndices marks each hole's first vertex.
 	const flat: number[] = [];
 	for (const v of node.vertex) flat.push(v.x, v.y);
@@ -35,8 +38,7 @@ export default function navMesh(node: gameObj, tree: quad<navNode>): quad<navNod
 	// Greedily merge adjacent convex polygons when the union stays convex.
 	const V = points.length + 1;
 	const edgeKey = (a: number, b: number): number => a < b ? a * V + b : b * V + a;
-	const turn = (a: vec2, b: vec2, c: vec2): number =>
-		(b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+	const turn = (a: vec2, b: vec2, c: vec2): number => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
 	const isConvex = (a: vec2, b: vec2, c: vec2): boolean => {
 		const scale = Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y);
 		return turn(a, b, c) >= -1e-9 * scale;
@@ -128,12 +130,11 @@ export default function navMesh(node: gameObj, tree: quad<navNode>): quad<navNod
 	for (let i = 0; i < polys.length; i++) {
 		if (!alive[i]) continue;
 		const vertex = polys[i].map(idx => points[idx]);
-		const nav = new navNode(vertex);
+		const nav = new navNode(vertex, ignoreHash);
 
 		for (const obj of tree.get({ v1: nav.boundingBox.v1.add(-1), v2: nav.boundingBox.v2.add(1) }))
 			nav.insertNeighbour(obj)
 		tree.inset(nav, nav.boundingBox);
 	}
 
-	return tree;
 }
