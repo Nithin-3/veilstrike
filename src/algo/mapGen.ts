@@ -197,7 +197,15 @@ export const cave = (cell: grid, box: BB, seed = 0, iterations = 2, featureSize 
 				const c = col + x;
 				if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
 
-				const k = x === 0 && y === 0 ? 4 : x !== 0 && y !== 0 ? 2 : 1;
+				/*
+				 * kernal
+				 * 0.5 | 2 | 0.5
+				 * -------------
+				 *  2  | 6 |  2
+				 * -------------
+				 * 0.5 | 2 |  0.5
+				 * */
+				const k = x === 0 && y === 0 ? 6 : x !== 0 && y !== 0 ? 0.5 : 2;
 				sum += k * src[r * cols + c];
 				weight += k;
 			}
