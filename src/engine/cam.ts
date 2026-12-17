@@ -26,6 +26,7 @@ export class cam {
 
 	static fixedObj = new quad<gameObj>(64, worldSize);
 	static moveable = new quad<gameObj>(64, worldSize);
+	static debugObj = new quad<gameObj>(64, worldSize);
 
 	public boundingBox!: BB;
 
@@ -280,6 +281,43 @@ export class cam {
 		this.drawBackground(gl, bg);
 
 		const visible = this.visibleObjects();
+
+		gl.useProgram(program);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.uniform1i(this._uTexture, 0);
+		gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+		gl.enableVertexAttribArray(this._aPos);
+		gl.vertexAttribPointer(this._aPos, 2, gl.FLOAT, false, 0, 0);
+		gl.uniform2f(this._uMin, this.boundingBox.v1.x, this.boundingBox.v1.y);
+		gl.uniform2f(this._uMax, this.boundingBox.v2.x, this.boundingBox.v2.y);
+
+		for (const obj of visible) {
+			const contour = obj.vertex;
+			if (contour.length === 0) continue;
+
+			const verts = new Float32Array(contour.length * 2);
+			for (let i = 0; i < contour.length; i++) {
+				verts[i * 2] = contour[i].x;
+				verts[i * 2 + 1] = contour[i].y;
+			}
+
+			gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+
+			gl.bindTexture(gl.TEXTURE_2D, this.textureFor(gl, obj));
+			gl.drawArrays(gl.LINE_LOOP, 0, contour.length);
+		}
+	}
+
+	renderDebug(gl: WebGLRenderingContext, bg: number = 0x00000000) {
+		this.init(gl);
+		const program = this._program!;
+		const buffer = this._buffer!;
+
+		this.drawBackground(gl, bg);
+
+		const visible = new Set<gameObj>();
+		for (const obj of cam.debugObj.get(this.boundingBox)) visible.add(obj);
+		// const visible = this.visibleObjects();
 
 		gl.useProgram(program);
 		gl.activeTexture(gl.TEXTURE0);
