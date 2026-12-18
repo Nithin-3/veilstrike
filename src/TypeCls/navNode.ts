@@ -8,8 +8,8 @@ const quantize = (n: number): number => Math.round(n * QUANT);
 
 export class navNode {
 
-	neig: { node: navNode; dist: vec2 }[] = [];
-	edgeHash: number[] = [];
+	neig: { node: navNode; dist: vec2; edge: [vec2, vec2] }[] = [];
+	edgeHash: Map<number, [vec2, vec2]> = new Map();
 	center: vec2;
 	readonly boundingBox: BB = { v1: new vec2(Infinity, Infinity), v2: new vec2(-Infinity, -Infinity) };
 
@@ -27,7 +27,7 @@ export class navNode {
 				[ax, bx, ay, by] = [bx, ax, by, ay];
 
 			const has = hash(ax, ay, bx, by);
-			if (!ignoreHash.has(has)) this.edgeHash.push(has);
+			if (!ignoreHash.has(has)) this.edgeHash.set(has, [a, b]);
 
 			cx += a.x;
 			cy += a.y;
@@ -41,19 +41,33 @@ export class navNode {
 	}
 
 	insertNeighbour(node: navNode): boolean {
-		const other = new Set(node.edgeHash);
-		const hashIdx = this.edgeHash.findIndex(h => other.has(h));
-		if (hashIdx === -1) return false;
+		for (const has of this.edgeHash.keys()) {
+			if (!node.edgeHash.has(has)) continue;
 
-		const matched = this.edgeHash[hashIdx];
-		const nodeIdx = node.edgeHash.indexOf(matched);
+			this.neig.push({ node, dist: this.center.sub(node.center), edge: this.edgeHash.get(has)! });
+			node.neig.push({ node: this, dist: node.center.sub(this.center), edge: node.edgeHash.get(has)! });
 
-		this.neig.push({ node, dist: this.center.sub(node.center) });
-		node.neig.push({ node: this, dist: node.center.sub(this.center) });
+			this.edgeHash.delete(has);
+			node.edgeHash.delete(has);
 
-		this.edgeHash.splice(hashIdx, 1);
-		node.edgeHash.splice(nodeIdx, 1);
-		return true;
+			return true;
+		}
+		return false;
 	}
 
+	pointIn(p: vec2): boolean {
+		const { v1, v2 } = this.boundingBox;
+		if (p.x < v1.x || p.x > v2.x || p.y < v1.y || p.y > v2.y) return false;
+
+		let inside = false;
+		for (let i = 0, j = this.vertex.length - 1; i < this.vertex.length; j = i++) {
+			const a = this.vertex[i];
+			const b = this.vertex[j];
+			if ((a.y > p.y) !== (b.y > p.y) &&
+				p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) {
+				inside = !inside;
+			}
+		}
+		return inside;
+	}
 }
