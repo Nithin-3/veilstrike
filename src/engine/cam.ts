@@ -4,6 +4,7 @@ import { vec2 } from "../TypeCls/vec2";
 import { BB, grid } from "../Types/type";
 import { gameObj } from "./gameObj";
 import { compil } from "../share/webGl";
+import { navNode } from "../TypeCls/navNode";
 
 const bgVertexShaderSource = `#version 300 es
 in vec2 a_pos;
@@ -27,6 +28,7 @@ export class cam {
 	static fixedObj = new quad<gameObj>(64, worldSize);
 	static moveable = new quad<gameObj>(64, worldSize);
 	static debugObj = new quad<gameObj>(64, worldSize);
+	static navMesh = new quad<navNode>(20, worldSize)
 
 	public boundingBox!: BB;
 

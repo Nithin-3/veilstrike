@@ -1,4 +1,4 @@
-import { hash } from "../share/utils";
+import { clamp, hash } from "../share/utils";
 import { BB } from "../Types/type";
 import { vec2 } from "./vec2";
 
@@ -10,8 +10,16 @@ export class navNode {
 
 	neig: { node: navNode; dist: vec2; edge: [vec2, vec2] }[] = [];
 	edgeHash: Map<number, [vec2, vec2]> = new Map();
-	center: vec2;
+	readonly center: vec2;
 	readonly boundingBox: BB = { v1: new vec2(Infinity, Infinity), v2: new vec2(-Infinity, -Infinity) };
+
+	private _backTrack: number = 0;
+	public get backTrack(): number {
+		return this._backTrack;
+	}
+	public set backTrack(value: number) {
+		this._backTrack = clamp(-1, this.neig.length - 1, value);
+	}
 
 	constructor(readonly vertex: vec2[], ignoreHash: ReadonlySet<number> = new Set()) {
 		let cx = 0, cy = 0;
