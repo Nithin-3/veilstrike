@@ -85,10 +85,18 @@ export class cam {
 			this.dim = this._dim.w
 		})
 	}
-	// dispose(): void {
-	// 	window.removeEventListener('resize', this.onResize);
-	// 	if (this._gl) this.disposeTextures(this._gl);
-	// }
+
+	/** Convert a world-space point to canvas pixel coordinates */
+	public world2screen(world: vec2): vec2 {
+		const { v1, v2 } = this.boundingBox;
+		return new vec2((world.x - v1.x) / (v2.x - v1.x) * window.innerWidth, (world.y - v1.y) / (v2.y - v1.y) * window.innerHeight);
+	}
+
+	/** Convert a canvas pixel point to world-space coordinates */
+	public screen2world(screen: vec2): vec2 {
+		const { v1, v2 } = this.boundingBox;
+		return new vec2(v1.x + screen.x / window.innerWidth * (v2.x - v1.x), v1.y + screen.y / window.innerHeight * (v2.y - v1.y));
+	}
 
 	private _gl: WebGLRenderingContext | null = null;
 	private _program: WebGLProgram | null = null;
