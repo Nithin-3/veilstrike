@@ -81,48 +81,41 @@ const area = (a: vec2, b: vec2, c: vec2): number =>
 	(b.x - a.x) * (a.y - c.y) - (b.y - a.y) * (a.x - c.x);
 
 const funnel = (start: vec2, stop: vec2, portals: [vec2, vec2][]): vec2[] => {
+	if (portals.length === 0) return [start, stop];
+
 	const path: vec2[] = [start];
 	let apex = start;
-	let left = start;
-	let right = start;
-	let apexIndex = 0;
-	let leftIndex = 0;
-	let rightIndex = 0;
+	let leftIdx = -1;
+	let rightIdx = -1;
 
-	const all: [vec2, vec2][] = [...portals, [stop, stop]];
-	for (let i = 0; i < all.length; i++) {
-		const [newLeft, newRight] = all[i];
+	portals.push([stop, stop]);
+	for (let i = 0; i < portals.length; i++) {
+		const [newLeft, newRight] = portals[i];
 
-		if (area(apex, right, newRight) >= 0) {
-			if (right.equals(apex) || area(apex, left, newRight) < 0) {
-				right = newRight;
-				rightIndex = i;
+		if (rightIdx < 0 || area(apex, portals[rightIdx][1], newRight) >= 0) {
+			if (rightIdx < 0 || area(apex, portals[leftIdx][0], newRight) < 0) {
+				rightIdx = i;
 			} else {
-				path.push(left);
-				apex = left;
-				apexIndex = leftIndex;
-				left = apex;
-				right = apex;
-				leftIndex = apexIndex;
-				rightIndex = apexIndex;
-				i = apexIndex;
+				const turn = portals[leftIdx][0];
+				path.push(turn);
+				apex = turn;
+				i = leftIdx;
+				leftIdx = -1;
+				rightIdx = -1;
 				continue;
 			}
 		}
 
-		if (area(apex, left, newLeft) <= 0) {
-			if (left.equals(apex) || area(apex, right, newLeft) > 0) {
-				left = newLeft;
-				leftIndex = i;
+		if (leftIdx < 0 || area(apex, portals[leftIdx][0], newLeft) <= 0) {
+			if (leftIdx < 0 || area(apex, portals[rightIdx][1], newLeft) > 0) {
+				leftIdx = i;
 			} else {
-				path.push(right);
-				apex = right;
-				apexIndex = rightIndex;
-				left = apex;
-				right = apex;
-				leftIndex = apexIndex;
-				rightIndex = apexIndex;
-				i = apexIndex;
+				const turn = portals[rightIdx][1];
+				path.push(turn);
+				apex = turn;
+				i = rightIdx;
+				leftIdx = -1;
+				rightIdx = -1;
 				continue;
 			}
 		}
@@ -136,11 +129,6 @@ export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 	const findNode = (p: vec2): navNode | null => {
 		for (const node of cam.navMesh.get(p))
 			if (node.pointIn(p)) return node;
-
-		// `get(vec2)` only searches the leaf, so cells stored on an ancestor can be missed.
-		for (const node of cam.navMesh.get(cam.navMesh.box))
-			if (node.pointIn(p)) return node;
-
 		return null;
 	};
 
@@ -153,8 +141,6 @@ export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 	const bDist = new Map<navNode, number>([[edNode, 0]]);
 	const fPrev = new Map<navNode, navNode>();
 	const bNext = new Map<navNode, navNode>();
-	const fDone = new Set<navNode>();
-	const bDone = new Set<navNode>();
 	const fHeap = new MinHeap<navNode>();
 	const bHeap = new MinHeap<navNode>();
 	fHeap.set(stNode, 0);
@@ -170,7 +156,6 @@ export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 
 		if (fTop.cost <= bTop.cost) {
 			const { value: u, cost } = fHeap.pop()!;
-			fDone.add(u);
 
 			const backward = bDist.get(u);
 			if (backward !== undefined && cost + backward < best) {
@@ -179,7 +164,6 @@ export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 			}
 
 			for (const { node: v, dist } of u.neig) {
-				if (fDone.has(v)) continue;
 				const nextCost = cost + dist.length();
 				const prevCost = fDist.get(v);
 				if (prevCost !== undefined && prevCost <= nextCost) continue;
@@ -196,7 +180,6 @@ export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 			}
 		} else {
 			const { value: u, cost } = bHeap.pop()!;
-			bDone.add(u);
 
 			const forward = fDist.get(u);
 			if (forward !== undefined && cost + forward < best) {
@@ -205,7 +188,6 @@ export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 			}
 
 			for (const { node: v, dist } of u.neig) {
-				if (bDone.has(v)) continue;
 				const nextCost = cost + dist.length();
 				const prevCost = bDist.get(v);
 				if (prevCost !== undefined && prevCost <= nextCost) continue;
