@@ -61,17 +61,13 @@ export class quad<T> {
 	}
 
 	get(loc: vec2 | BB): Set<T> {
+		const found = new Set<T>();
+
 		if (loc instanceof vec2) {
-			if (this.quad1 !== null) {
-				if (this.quad1!.contains(loc)) return this.quad1.get(loc);
-				if (this.quad2!.contains(loc)) return this.quad2!.get(loc);
-				if (this.quad3!.contains(loc)) return this.quad3!.get(loc);
-				if (this.quad4!.contains(loc)) return this.quad4!.get(loc);
-			}
-			return new Set(this.entries.map((e) => e.obj));
+			this.collectPoint(loc, found);
+			return found;
 		}
 
-		const found = new Set<T>();
 		if (!this.intersects(loc)) return found;
 
 		for (const e of this.entries) if (this.overlaps(e.loc, loc)) found.add(e.obj);
@@ -84,5 +80,22 @@ export class quad<T> {
 		}
 
 		return found;
+	}
+
+	private collectPoint(loc: vec2, found: Set<T>): void {
+		for (const e of this.entries) {
+			if (e.loc instanceof vec2) {
+				if (e.loc.equals(loc)) found.add(e.obj);
+			} else if (loc.x >= e.loc.v1.x && loc.x <= e.loc.v2.x && loc.y >= e.loc.v1.y && loc.y <= e.loc.v2.y) {
+				found.add(e.obj);
+			}
+		}
+
+		if (this.quad1 !== null) {
+			if (this.quad1.contains(loc)) this.quad1.collectPoint(loc, found);
+			else if (this.quad2!.contains(loc)) this.quad2!.collectPoint(loc, found);
+			else if (this.quad3!.contains(loc)) this.quad3!.collectPoint(loc, found);
+			else if (this.quad4!.contains(loc)) this.quad4!.collectPoint(loc, found);
+		}
 	}
 }
