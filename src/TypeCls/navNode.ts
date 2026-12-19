@@ -1,4 +1,4 @@
-import { clamp, hash } from "../share/utils";
+import { hash } from "../share/utils";
 import { BB } from "../Types/type";
 import { vec2 } from "./vec2";
 
@@ -6,20 +6,23 @@ import { vec2 } from "./vec2";
 const QUANT = 1e4;
 const quantize = (n: number): number => Math.round(n * QUANT);
 
+function orientEdge(edge: [vec2, vec2], dir: vec2): [vec2, vec2] {
+	const mid = edge[0].add(edge[1]).div(2);
+	const v0 = edge[0].sub(mid);
+	const v1 = edge[1].sub(mid);
+	// In y-down: cross < 0 = LEFT, cross > 0 = RIGHT
+	if (dir.cross(v0) <= dir.cross(v1))
+		return [edge[0], edge[1]];
+	else
+		return [edge[1], edge[0]];
+}
+
 export class navNode {
 
 	neig: { node: navNode; dist: vec2; edge: [vec2, vec2] }[] = [];
 	edgeHash: Map<number, [vec2, vec2]> = new Map();
 	readonly center: vec2;
 	readonly boundingBox: BB = { v1: new vec2(Infinity, Infinity), v2: new vec2(-Infinity, -Infinity) };
-
-	private _backTrack: number = 0;
-	public get backTrack(): number {
-		return this._backTrack;
-	}
-	public set backTrack(value: number) {
-		this._backTrack = clamp(-1, this.neig.length - 1, value);
-	}
 
 	constructor(readonly vertex: vec2[], ignoreHash: ReadonlySet<number> = new Set()) {
 		let cx = 0, cy = 0;
@@ -52,8 +55,12 @@ export class navNode {
 		for (const has of this.edgeHash.keys()) {
 			if (!node.edgeHash.has(has)) continue;
 
-			this.neig.push({ node, dist: this.center.sub(node.center), edge: this.edgeHash.get(has)! });
-			node.neig.push({ node: this, dist: node.center.sub(this.center), edge: node.edgeHash.get(has)! });
+			const edge = this.edgeHash.get(has)!;
+			const toNode = node.center.sub(this.center);
+			const toThis = this.center.sub(node.center);
+
+			this.neig.push({ node, dist: toThis, edge: orientEdge(edge, toNode) });
+			node.neig.push({ node: this, dist: toNode, edge: orientEdge(node.edgeHash.get(has)!, toThis) });
 
 			this.edgeHash.delete(has);
 			node.edgeHash.delete(has);
