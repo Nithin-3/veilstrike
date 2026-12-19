@@ -4,14 +4,14 @@ How the caves in Veilstrike are built: a continuous noise field, smoothed by a
 weighted cellular-automata pass, then turned into closed polygons with marching
 squares and stitched back into loops.
 
-Everything lives in one exported function, `cave`, which takes the cell size, the
+Everything lives in one exported function, `cave`. It takes the cell size, the
 world box, a noise seed, the number of smoothing passes, and a feature size, and
-returns the closed contours it found.
+produces closed contours from those inputs.
 
-| Type | Definition | Used for |
-| --- | --- | --- |
-| `grid` | `{ w: number, h: number }` | cell size in world units |
-| `BB` | `{ v1: vec2, v2: vec2 }` | axis-aligned world bounds |
+| Type | Definition |
+| --- | --- |
+| `grid` | `{ w: number, h: number }` |
+| `BB` | `{ v1: vec2, v2: vec2 }` |
 
 ---
 
@@ -26,22 +26,29 @@ returns the closed contours it found.
   └──────────────────┘   └──────────────────┘   └──────────────────────┘   └─────────────────┘
 ```
 
-All per-call state is local to `cave()`; nothing is shared between calls.
+All state is local to one run of `cave()`; nothing is shared between runs.
 
 ---
 
-## 2. Tunables
+## 2. Parameters and lattice size
 
 | Parameter | Default | Effect |
 | --- | --- | --- |
 | `cell` | — | World-unit spacing of the sampling lattice. Smaller = finer contours, more memory/time. |
 | `box` | — | Region to fill. Contours are generated for this rectangle only. |
 | `seed` | `0` | Passed straight to `makeNoise2D`. Same seed ⇒ identical map. |
-| `iterations` | `2` | Number of smoothing passes. `0` = raw noise (blobby/spiky), higher = rounder caves. |
+| `iterations` | `2` | Number of smoothing passes. `0` = raw noise, higher = rounder caves. |
 | `featureSize` | `max(cell.w, cell.h) * 1.6` | World-unit size of one noise feature. Larger = wider, smoother caves; smaller = busier. |
 
-With the current world (`-9100…9100` = 18 200 × 18 200) and the call in
-`src/main.ts` — `cave({ w: 95, h: 60 }, worldSize, 5, 2)`:
+Grid dimensions are derived from the box and cell size:
+
+```
+cols = ceil((box.v2.x - box.v1.x) / cell.w) + 1
+rows = ceil((box.v2.y - box.v1.y) / cell.h) + 1
+```
+
+Every sample sits on a lattice point (corner), not in a cell centre. For
+example, an 18 200 × 18 200 box with `cell = { w: 95, h: 60 }` gives:
 
 ```
 cols = ceil(18200 / 95) + 1 = 193
@@ -50,10 +57,6 @@ lattice points = 193 × 305 = 58 865
 marching cells = 192 × 304 = 58 368
 featureSize    = max(95, 60) × 1.6 = 152 → frequency = 1/152
 ```
-
-Note the field has **one sample per lattice point (corner), not per cell**, so the
-fill bounds are `rows`/`cols`, and marching squares then walks `rows-1` × `cols-1`
-cells over those samples.
 
 ---
 
@@ -67,14 +70,14 @@ grid[row * cols + col] = border
 ```
 
 - `makeNoise2D(seed)` returns a pure deterministic function — **no RNG is used
-  anywhere in geometry**, so a given seed always regenerates the same map.
+  anywhere in geometry**, so a given seed always produces the same field.
 - Noise is sampled in **world space multiplied by `frequency`**, so a "feature"
   is a fixed number of world units regardless of `cell` resolution.
 - Raw output is roughly `-1…1`; the `(n + 1) / 2` mapping normalises it to
-  **`0…1`**, which is the domain the smoothing and the `0.5` threshold expect.
+  **`0…1`**, the domain the smoothing and the `0.5` threshold expect.
 - The outer ring of samples is written as `1` (above the `0.5` threshold) so the
-  contour is biased to close inside the world edge rather than run off as an
-  open chain.
+  contour is biased to close inside the boundary rather than run off as an open
+  chain.
 - Storage is a single flat `Float32Array` of `rows * cols`, indexed
   `i = row * cols + col`. Every lattice point is sampled exactly once.
 
@@ -96,11 +99,11 @@ interior):
 ```
 
 `ApplyRule` is fully unrolled — no inner loops, no per-neighbour bounds checks.
-It reads the four neighbours/`o - cols` style indices and only adds terms whose
-index is in bounds (`-1` sentinel), accumulating the matching `weight` so
+It derives in-bounds neighbour indices (`-1` sentinel when missing) and only
+adds terms whose index exists, accumulating the matching `weight` so
 edges/corners stay normalised and in `0…1`.
 
-The interior fast path is equivalent to:
+The interior case is equivalent to:
 
 ```ts
 ( 6 * src[o]
@@ -132,7 +135,7 @@ neighbours, born with 5+, survive with 4+). Two consequences:
 
 It behaves like a repeated blur: each pass rounds off corners, shrinks small
 features, and merges nearby blobs, which is why a couple of passes turn the raw
-simplex field into rounded cave outlines.
+simplex field into rounded outlines.
 
 ---
 
@@ -187,7 +190,7 @@ whether the blob is connected). That is consistent — each cell is evaluated
 independently — but it means saddles are always treated as "two separate
 blobs".
 
-### Edge crossings — integer ids and correct interpolation
+### Edge crossings — integer ids and interpolation
 
 Every crossing lies on a **lattice edge**, and the same edge is shared by two
 adjacent cells. Instead of allocating points and matching them by string key,
@@ -198,10 +201,10 @@ vertical   edge (col,row) → (col,row+1):  (row * cols + col) << 1
 horizontal edge (col,row) → (col+1,row): ((row * cols + col) << 1) | 1
 ```
 
-Both cells that touch the edge therefore produce the same id, and the crossing
-coordinates are written into shared `px`/`py` arrays once. No canonical
-endpoint swap is needed: the helpers always interpolate from the same lattice
-point (top/left) toward the other.
+Both cells that touch the edge produce the same id, and the crossing
+coordinates are written into shared `px`/`py` arrays. No canonical endpoint
+swap is needed: the helpers always interpolate from the same lattice point
+(top/left) toward the other.
 
 The crossing is placed at the true `0.5` iso-level:
 
@@ -215,7 +218,7 @@ Equivalently, `t = |hStart − 0.5| / (|hStart − 0.5| + |hEnd − 0.5|)`. Beca
 the helpers are only called when the two heights straddle `0.5`,
 `hEnd − hStart` is never zero and `t` stays in `0…1`.
 
-`hPoint`/`vPoint` return the edge id, so the `switch (ind)` is just
+`hPoint`/`vPoint` return the edge id, so `switch (ind)` simply calls
 `addEdge(hPoint(...), vPoint(...))` per emitted segment.
 
 ---
@@ -267,42 +270,26 @@ for (const start of used) {
 
 - `cur === start` means the walk returned to its origin — a **closed loop**.
   Walks that dead-end (open chains) are discarded.
-- `ids.length > 4` drops tiny artifacts (the old `toPoints` filter).
+- `ids.length > 4` drops tiny artifacts.
 - Cost is linear in the number of segments; no `concat`, `reverse`, or key
   lookup is involved.
 
 ---
 
-## 7. Output and downstream use
+## 7. Result
 
-`cave()` returns `{ closed: vec2[][] }` — world-space polygons with no holes and
-no guaranteed winding order (the walk may emit either direction; downstream
-code that cares, e.g. `navNode`, re-orients shared edges itself).
+`cave()` produces `{ closed: vec2[][] }` — world-space polygons with no holes
+and no guaranteed winding order (the walk may emit either direction).
 
-In `src/main.ts`:
-
-```ts
-const { closed } = cave(gridSize, worldSize, 5, 2);
-
-for (const poly of closed) {
-  const color = ((Math.random() * 0x1000000) << 8) | 0xff;  // colour only, not geometry
-  const obj = new gameObj(poly, color);
-  cam.fixedObj.inset(obj, obj.boundingBox);
-}
-```
-
-- `gameObj` triangulates the polygon with **earcut** (`_triangle`) and caches its
-  signed area and bounding box.
-- The object is inserted into the static `cam.fixedObj` quadtree, so the camera
-  only draws caves whose bounding box intersects the view.
-- The same contours are then fed to `navMesh(...)` to build the navigation
-  cells, and the camera grid is drawn as debug lines.
+Vertices are sampled as edge crossings from the lattice, so contours have one
+vertex per crossed cell edge. Open chains are never returned; only closed loops
+with at least five crossings survive.
 
 ---
 
 ## 8. Complexity
 
-Using the current call (193 × 305 lattice, 2 passes):
+For an illustrative 193 × 305 lattice with 2 smoothing passes:
 
 | Step | Cost |
 | --- | --- |
@@ -311,7 +298,7 @@ Using the current call (193 × 305 lattice, 2 passes):
 | Marching squares | `(rows-1) × (cols-1)` = 58 368 cell dispatches |
 | Loop walk | O(1) per crossing, O(n) total |
 
-Memory (for the current size):
+Memory for the same size:
 
 | Buffer | Size |
 | --- | --- |
@@ -324,8 +311,7 @@ Memory (for the current size):
 
 ## 9. Known caveats
 
-These are behaviours of the current implementation, not necessarily bugs — but
-they are worth knowing before tuning.
+These are behaviours of the current implementation, not necessarily bugs.
 
 1. **The smoothing sweep is in-place, not double-buffered.** `ApplyRule(grid, …)`
    reads neighbours that may already have been overwritten earlier in the same
@@ -343,21 +329,7 @@ they are worth knowing before tuning.
    as two separate contours.
 
 4. **Loops with ≤ 4 crossings are dropped.** This removes interpolation
-   artifacts, but genuinely tiny caves are discarded too.
+   artifacts, but genuinely tiny blobs are discarded too.
 
 5. **The local `const grid = new Float32Array(...)` shadows the imported `grid`
    type.** Legal TypeScript (type vs. value namespace), but confusing to read.
-
----
-
-## 10. Quick tuning cheat-sheet
-
-| Goal | Change |
-| --- | --- |
-| Bigger, more cavernous caves | raise `featureSize` (e.g. `cell.w * 3`) |
-| More, smaller caves | lower `featureSize` toward `cell.w` |
-| Smoother / rounder outlines | raise `iterations` (watch for over-smoothing) |
-| More jagged, natural rock | lower `iterations` toward `1` |
-| Different map, same style | change `seed` |
-| Finer contour detail | lower `cell` (costs `rows × cols`) |
-| Keep caves away from the world edge | lower `iterations`, or pin the border inside the smoothing loop (currently not done) |
