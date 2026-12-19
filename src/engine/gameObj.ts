@@ -4,12 +4,13 @@ import { BB } from "../Types/type";
 import vertexShaderSource from "./gameObj.vert?raw";
 import fragmentShaderSource from "./gameObj.frag?raw";
 import { hash } from "../share/utils";
+import { entity } from "../share/entity";
 
 const QUANT = 1e4;
 const quantize = (n: number): number => Math.round(n * QUANT);
 // Max perpendicular distance (world units) for a vertex to count as collinear.
 const COLLINEAR_EPS = 1e0;
-export class gameObj {
+export class gameObj extends entity{
 	public static readonly vertexShaderSource = vertexShaderSource;
 
 	public static readonly fragmentShaderSource = fragmentShaderSource;
@@ -76,6 +77,7 @@ export class gameObj {
 	 * Packed RGBA color as a 4-byte number (e.g. 0xRRGGBBAA).
 	 */
 	constructor(vertex: vec2[], public color: number) {
+		super();
 		if (vertex.length < 3) {
 			throw new Error('gameObj requires at least 3 vertices');
 		}

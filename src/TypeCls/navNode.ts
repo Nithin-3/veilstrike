@@ -1,3 +1,4 @@
+import { entity } from "../share/entity";
 import { hash } from "../share/utils";
 import { BB } from "../Types/type";
 import { vec2 } from "./vec2";
@@ -17,7 +18,7 @@ function orientEdge(edge: [vec2, vec2], dir: vec2): [vec2, vec2] {
 		return [edge[1], edge[0]];
 }
 
-export class navNode {
+export class navNode extends entity{
 
 	neig: { node: navNode; dist: vec2; edge: [vec2, vec2] }[] = [];
 	edgeHash: Map<number, [vec2, vec2]> = new Map();
@@ -25,6 +26,7 @@ export class navNode {
 	readonly boundingBox: BB = { v1: new vec2(Infinity, Infinity), v2: new vec2(-Infinity, -Infinity) };
 
 	constructor(readonly vertex: vec2[], ignoreHash: ReadonlySet<number> = new Set()) {
+		super();
 		let cx = 0, cy = 0;
 		for (let vert = 0; vert < vertex.length; vert++) {
 			let a = vertex[vert];
