@@ -125,6 +125,10 @@ const funnel = (start: vec2, stop: vec2, portals: [vec2, vec2][]): vec2[] => {
 	return path;
 };
 
+// Cost of moving from `u` to `v`, given the cost already spent to reach `u`.
+export const calcCost = (u: navNode, v: navNode, prvCost: number): number =>
+	prvCost + u.center.sub(v.center).length();
+
 export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 	const findNode = (p: vec2): navNode | null => {
 		for (const node of cam.navMesh.get(p))
@@ -164,7 +168,7 @@ export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 			}
 
 			for (const { node: v, dist } of u.neig) {
-				const nextCost = cost + dist.length();
+				const nextCost = calcCost(u, bTop.value, cost + dist.length());
 				const prevCost = fDist.get(v);
 				if (prevCost !== undefined && prevCost <= nextCost) continue;
 
@@ -188,7 +192,7 @@ export const dijkstra = (start: vec2, stop: vec2): vec2[] | undefined => {
 			}
 
 			for (const { node: v, dist } of u.neig) {
-				const nextCost = cost + dist.length();
+				const nextCost = calcCost(u, fTop.value, cost + dist.length());
 				const prevCost = bDist.get(v);
 				if (prevCost !== undefined && prevCost <= nextCost) continue;
 
