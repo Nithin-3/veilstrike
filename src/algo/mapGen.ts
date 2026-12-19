@@ -94,7 +94,7 @@ export const cave = (cell: grid, box: BB, seed = 0, iterations = 2, featureSize 
 	// same start point, so they produce bit-identical crossing coordinates.
 	const hPoint = (col: number, row: number, hStart: number, hEnd: number): number => {
 		const id = ((row * cols + col) << 1) | 1;
-		const t = hEnd / (hStart + hEnd);
+		const t = (0.5 - hStart) / (hEnd - hStart);
 		const x0 = box.v1.x + col * cell.w, x1 = x0 + cell.w;
 		px[id] = x0 + (x1 - x0) * t;
 		py[id] = box.v1.y + row * cell.h;
@@ -103,7 +103,7 @@ export const cave = (cell: grid, box: BB, seed = 0, iterations = 2, featureSize 
 
 	const vPoint = (col: number, row: number, hStart: number, hEnd: number): number => {
 		const id = (row * cols + col) << 1;
-		const t = hEnd / (hStart + hEnd);
+		const t = (0.5 - hStart) / (hEnd - hStart);
 		const y0 = box.v1.y + row * cell.h, y1 = y0 + cell.h;
 		px[id] = box.v1.x + col * cell.w;
 		py[id] = y0 + (y1 - y0) * t;
