@@ -338,6 +338,9 @@ export class cam {
 		gl.uniform2f(this._uMin, this.boundingBox.v1.x, this.boundingBox.v1.y);
 		gl.uniform2f(this._uMax, this.boundingBox.v2.x, this.boundingBox.v2.y);
 
+		gl.enable(gl.BLEND);
+		gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
 		for (const obj of visible) {
 			const contour = obj.vertex;
 			if (contour.length === 0) continue;
@@ -353,5 +356,7 @@ export class cam {
 			gl.bindTexture(gl.TEXTURE_2D, this.textureFor(gl, obj));
 			gl.drawArrays(gl.LINE_LOOP, 0, contour.length);
 		}
+
+		gl.disable(gl.BLEND);
 	}
 }
